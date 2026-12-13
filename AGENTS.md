@@ -37,6 +37,11 @@ attempts. No candidate formula or downloaded code executes during classification
 The existing `update-tests` and native check names represent these real proofs;
 they do not pass on a skipped or neutral original result.
 
+The updater requires an open PR before merging. A read-only proof that finishes
+afterward may accept only the same bot-authored, bot-merged PR with the exact
+audited tree, prepared base as sole parent and squash commit at current main.
+Keep both checks independent of the merge job's completion.
+
 The original updater remains the only automatic native executor. PR proof jobs
 wait only for their selected producer jobs, never for final merge or the whole
 updater run's conclusion. Merge-only reruns retain the original prepare/snapshot

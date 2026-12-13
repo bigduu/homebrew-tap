@@ -76,6 +76,12 @@ failed or skipped evidence stops admission. The existing check names and the
 original checks. The first human PR landing the verifier runs the ordinary real
 checks; automatic reuse is unavailable until the trusted base contains it.
 
+If the updater squashes the PR before a proof finishes, the read-only verifier
+checks that the bot merged the same PR, main points to that squash, its only
+parent is the prepared base and its tree matches the audited candidate. A PR
+closed without merging fails verification. The updater itself still requires an
+open PR and an unchanged base before merging.
+
 Proof jobs wait for prepare/native jobs only. They do not wait for the updater's
 merge job or whole-run conclusion, so an approval-pending PR cannot create that
 dependency cycle. A merge-only retry keeps the original snapshot attempt and

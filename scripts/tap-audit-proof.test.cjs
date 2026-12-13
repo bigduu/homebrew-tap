@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { assertRun, assertSnapshot, jobState, parseLocator, readPR, readSnapshot, waitForJob } = require('./tap-audit-proof.cjs');
-const { auditLocator, branchFor, hash, readCask, readFormula, renderFiles } = require('./tap-update.cjs');
+const { assertRun, assertSnapshot, confirmPublication, jobState, parseLocator, readPR, readSnapshot, waitForJob } = require('./tap-audit-proof.cjs');
+const { assertPullRequest, auditLocator, branchFor, hash, readCask, readFormula, renderFiles } = require('./tap-update.cjs');
 
 const REPOSITORY = 'bigduu/homebrew-tap';
 const BASE = 'a'.repeat(40);
@@ -148,6 +148,44 @@ test('snapshot binds the immutable artifact, original attempt, controller and ex
   assert.throws(() => readPR({ ...expected, base: HEAD }, () => pr), /stale/);
 });
 
+test('only the exact audited squash can complete a late proof, never authorize another merge', () => {
+  const main = 'c'.repeat(40);
+  const candidate = { ...snapshot, treeSha: 'd'.repeat(40) };
+  const expected = { number: pr.number, head: HEAD, base: BASE };
+  const merged = { ...pr, state: 'closed', merged: true, merged_by: { login: 'github-actions[bot]' },
+    merged_at: '2026-12-13T14:07:30Z', merge_commit_sha: main };
+  const evidence = { pr: merged, main, artifact, commit: { sha: main, tree: { sha: candidate.treeSha }, parents: [{ sha: BASE }] } };
+  const check = (value, first) => {
+    let reads = 0;
+    confirmPublication(expected, candidate, value.artifact, claim, run, endpoint => {
+      if (endpoint.endsWith('/pulls/9')) return ++reads === 1 && first ? first : value.pr;
+      if (endpoint.endsWith('/git/ref/heads/main')) return { object: { sha: value.main } };
+      if (endpoint.endsWith('/git/commits/' + main)) return value.commit;
+      throw Error('unexpected request ' + endpoint);
+    });
+    return reads;
+  };
+  assert.equal(check(evidence), 1);
+  assert.equal(check(evidence, pr), 2);
+  assert.equal(check({ ...evidence, main: BASE, pr }), 1);
+  assert.throws(() => check({ ...evidence, pr }), /Main moved/);
+  assert.throws(() => assertPullRequest(merged, candidate), /no longer open/);
+  for (const change of [
+    v => { v.pr.merged = false; }, v => { v.pr.merged_by.login = 'other'; },
+    v => { v.pr.merged_at = null; }, v => { v.pr.user.login = 'human'; },
+    v => { v.pr.head.sha = BASE; }, v => { v.pr.base.sha = HEAD; }, v => { v.pr.head.ref = 'other'; },
+    v => { v.pr.body = auditLocator({ ...claim, runAttempt: 2 }); }, v => { v.pr.number++; },
+    v => { v.artifact.expired = true; }, v => { v.pr.merge_commit_sha = HEAD; }, v => { v.main = HEAD; },
+    v => { v.commit.sha = BASE; }, v => { v.commit.parents = [{ sha: HEAD }]; },
+    v => { v.commit.parents.push({ sha: HEAD }); }, v => { v.commit.tree.sha = BASE; },
+  ]) {
+    const value = structuredClone(evidence);
+    change(value);
+    assert.throws(() => check(value));
+    assert.throws(() => check(value, pr));
+  }
+});
+
 test('bounded polling accepts only selected producer success and never asks for merge completion', async () => {
   let now = 0; let polls = 0;
   const request = endpoint => {
@@ -219,7 +257,7 @@ test('first-landing route runs real ordinary checks and cannot turn a claim into
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });
 
-test('real verifier CLI checks a rendered Git candidate while final merge is pending', () => {
+test('real verifier checks the same Git candidate before, during and after an updater squash', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tap-proof-cli-'));
   const controller = path.join(directory, 'controller');
   const candidate = path.join(directory, 'candidate');
@@ -257,7 +295,14 @@ test('real verifier CLI checks a rendered Git candidate while final merge is pen
       '#!/usr/bin/env node', 'const fs=require("node:fs"),path=require("node:path"); const d=JSON.parse(fs.readFileSync(process.env.TAP_PROOF_TEST_DATA)); const a=process.argv.slice(2);',
       'if(a[0]==="run"){fs.writeFileSync(path.join(a[a.indexOf("--dir")+1],"snapshot.json"),JSON.stringify(d.snapshot));process.exit(0);}',
       'const p=a[1]; let v;',
-      'if(p.endsWith("/workflows/update-tap.yml"))v=d.workflow;else if(p.includes("/jobs?"))v=d.jobs;else if(p.includes("/artifacts?"))v={total_count:1,artifacts:[d.artifact]};else if(p.endsWith("/actions/runs/42"))v=d.run;else if(p.endsWith("/pulls/9"))v=d.pr;else if(p.endsWith("/git/ref/heads/main"))v={object:{sha:d.snapshot.baseSha}};else throw Error(p); console.log(JSON.stringify(v));',
+      'if(p.endsWith("/workflows/update-tap.yml"))v=d.workflow;',
+      'else if(p.includes("/jobs?")){v=d.jobs; if(d.mergeOnJobs && ++d.reads===d.mergeOnJobs)d.pr=d.merged;}',
+      'else if(p.includes("/artifacts?"))v={total_count:1,artifacts:[d.artifact]};',
+      'else if(p.endsWith("/actions/runs/42"))v=d.run;',
+      'else if(p.endsWith("/pulls/9"))v=d.pr;',
+      'else if(p.endsWith("/git/ref/heads/main"))v={object:{sha:d.main||d.snapshot.baseSha}};',
+      'else if(d.commit && p.endsWith("/git/commits/"+d.commit.sha))v=d.commit;',
+      'else throw Error(p); fs.writeFileSync(process.env.TAP_PROOF_TEST_DATA,JSON.stringify(d)); console.log(JSON.stringify(v));',
     ].join('\n'));
     fs.chmodSync(path.join(bin, 'gh'), 0o755);
     const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, GITHUB_OUTPUT: '', TAP_PROOF_TEST_DATA: data,
@@ -267,6 +312,17 @@ test('real verifier CLI checks a rendered Git candidate while final merge is pen
     const execute = (action, target = 'proof') => JSON.parse(execFileSync(process.execPath, [script, action, path.join(directory, target), candidate], { cwd: controller, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
     assert.equal(execute('select').mode, 'reuse');
     assert.equal(execute('verify').job_id, 2);
+    // #93: the last native job passes, then the updater squashes before the verifier rereads the PR.
+    const squash = git('commit-tree', currentSnapshot.treeSha, '-p', baseSha, '-m', 'updater squash');
+    const merged = { ...currentPR, state: 'closed', merged: true, merged_by: pr.user,
+      merged_at: '2026-12-13T14:07:30Z', merge_commit_sha: squash };
+    const landed = { ...evidence, main: squash, merged, reads: 0, mergeOnJobs: 2,
+      commit: { sha: squash, tree: { sha: currentSnapshot.treeSha }, parents: [{ sha: baseSha }] } };
+    env.TAP_AUDIT_TARGET = 'macos-15-intel';
+    fs.writeFileSync(data, JSON.stringify(landed));
+    assert.equal(execute('verify', 'finish-after-merge').job_id, 3);
+    assert.equal(execute('verify', 'start-after-merge').job_id, 3);
+    env.TAP_AUDIT_TARGET = 'macos-15';
     evidence.run.run_attempt = 2; evidence.run.status = 'completed'; evidence.run.conclusion = 'failure';
     evidence.jobs = page([...evidence.jobs.jobs, { ...job('merge', 7, 2, 'completed', 'failure'), head_sha: baseSha }]);
     fs.writeFileSync(data, JSON.stringify(evidence));

@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { assertPullRequest, auditLocator, verifyCandidate } = require('./tap-update.cjs');
+const { assertCandidateIdentity, auditLocator, verifyCandidate } = require('./tap-update.cjs');
 
 const REPOSITORY = 'bigduu/homebrew-tap';
 const WORKFLOW = '.github/workflows/update-tap.yml';
@@ -106,12 +106,44 @@ function assertSnapshot(snapshot, artifact, claim, run, pr) {
   assert.deepEqual(snapshot.audit, { runId: claim.runId, runAttempt: claim.runAttempt, controllerSha: run.head_sha }, 'Original snapshot run/attempt/controller changed');
   assert.equal(snapshot.baseSha, run.head_sha, 'Snapshot base differs from its trusted controller');
   assert.equal(snapshot.prNumber, pr.number, 'Original snapshot belongs to another PR');
-  assertPullRequest(pr, snapshot);
+  assertCandidateIdentity(pr, snapshot);
+  if (pr.state !== 'open') {
+    // Only this read-only proof may observe the updater's already merged PR.
+    assert.equal(pr.state, 'closed');
+    assert.equal(pr.merged, true, 'Version PR closed without merging');
+    assert.equal(pr.user.login, 'github-actions[bot]', 'Unexpected version PR author');
+    assert.equal(pr.merged_by?.login, 'github-actions[bot]', 'Unexpected version PR merger');
+    assert.ok(Number.isFinite(Date.parse(pr.merged_at)), 'Missing merge timestamp');
+    assert.match(pr.merge_commit_sha, SHA);
+  }
   assert.equal(artifact.name, `tap-snapshot-${claim.runId}-${claim.runAttempt}`, 'Original snapshot artifact name changed');
   assert.equal(artifact.expired, false, 'Original snapshot artifact expired');
   assert.ok(positive(artifact.id), 'Invalid original snapshot artifact');
   assert.equal(artifact.workflow_run.id, claim.runId, 'Foreign snapshot artifact run');
   assert.equal(artifact.workflow_run.head_sha, run.head_sha, 'Snapshot artifact controller changed');
+}
+
+function confirmPublication(expected, snapshot, artifact, claim, run, request = api) {
+  function read() {
+    const pr = readPR(expected, request);
+    assert.deepEqual(parseLocator(pr.body, pr.user.login), claim, 'PR original audit locator changed during verification');
+    assertSnapshot(snapshot, artifact, claim, run, pr);
+    return pr;
+  }
+  let pr = read();
+  const main = request(`repos/${REPOSITORY}/git/ref/heads/main`).object.sha;
+  // The squash can also land between the PR and ref reads. Reconcile once
+  // against that exact ref, without waiting for the updater's merge job.
+  if (pr.state === 'open' && main !== snapshot.baseSha) pr = read();
+  if (pr.state === 'open') {
+    assert.equal(main, snapshot.baseSha, 'Main moved after the original audit');
+    return;
+  }
+  assert.equal(main, pr.merge_commit_sha, 'Main does not match the merged version PR');
+  const commit = request(`repos/${REPOSITORY}/git/commits/${main}`);
+  assert.equal(commit.sha, main, 'Unexpected merge commit');
+  assert.deepEqual(commit.parents.map(parent => parent.sha), [snapshot.baseSha], 'Unexpected squash parent');
+  assert.equal(commit.tree.sha, snapshot.treeSha, 'Merged tree differs from the audited candidate');
 }
 
 function expectedPR(env = process.env) {
@@ -197,14 +229,11 @@ async function verify(directory, candidate) {
   const accepted = target === 'prepare' ? prepared : await waitForJob(claim, expected.base, target);
   // Review/required-check decisions remain with merge. This checks no whole-run
   // conclusion, so a pending or retried merge cannot deadlock its own PR gates.
-  const live = readPR(expected);
-  assert.deepEqual(parseLocator(live.body, live.user.login), claim, 'PR original audit locator changed during verification');
-  assertSnapshot(snapshot, artifact, claim, accepted.run, live);
-  assert.equal(api(`repos/${REPOSITORY}/git/ref/heads/main`).object.sha, snapshot.baseSha, 'Main moved after the original audit');
+  confirmPublication(expected, snapshot, artifact, claim, accepted.run);
   writeOutputs({ accepted: true, target, original_run: claim.runId, snapshot_attempt: claim.runAttempt, job_id: accepted.jobId, job_attempt: accepted.runAttempt });
 }
 
-module.exports = { assertRun, assertSnapshot, jobState, parseLocator, readPR, readSnapshot, waitForJob };
+module.exports = { assertRun, assertSnapshot, confirmPublication, jobState, parseLocator, readPR, readSnapshot, waitForJob };
 if (require.main === module) {
   const [action, directory, candidate] = process.argv.slice(2);
   const task = action === 'select' ? select()
