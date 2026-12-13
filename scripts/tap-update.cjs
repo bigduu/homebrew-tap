@@ -511,6 +511,10 @@ function snapshotFor(baseSha, releases, baseFiles, prNumber) {
 
 function assertPullRequest(pr, snapshot) {
   assert.equal(pr.state, 'open', 'Version PR is no longer open');
+  assertCandidateIdentity(pr, snapshot);
+}
+
+function assertCandidateIdentity(pr, snapshot) {
   assert.equal(pr.draft, false, 'Version PR must not be a draft');
   assert.equal(pr.head.repo.full_name, REPOSITORY, 'Unexpected head repository');
   assert.equal(pr.base.repo.full_name, REPOSITORY, 'Unexpected base repository');
@@ -591,7 +595,7 @@ async function merge(snapshotPath) {
   output({ merged: true, versions: releaseSummary(snapshot.releases), pr: snapshot.prNumber, commit: result.sha, cleanup });
 }
 
-module.exports = { admitFormulaRelease, admitRelease, assertOpenUpdates, assertPullRequest, assertRefreshable, assertReviews, auditLocator, branchFor, cleanupAuditedBranch, compareVersions, hash, readCask, readFormula, renderCask, renderFiles, renderPackage, verifyCandidate, verifyDownload, withAuditLocator };
+module.exports = { admitFormulaRelease, admitRelease, assertCandidateIdentity, assertOpenUpdates, assertPullRequest, assertRefreshable, assertReviews, auditLocator, branchFor, cleanupAuditedBranch, compareVersions, hash, readCask, readFormula, renderCask, renderFiles, renderPackage, verifyCandidate, verifyDownload, withAuditLocator };
 if (require.main === module) {
   const [action, snapshotPath] = process.argv.slice(2);
   const task = action === 'scan' && !snapshotPath ? scan()
