@@ -1,8 +1,8 @@
 class Nova < Formula
   desc "Computer Use MCP server for macOS desktop control"
   homepage "https://github.com/bigduu/Nova"
-  url "https://github.com/bigduu/Nova/releases/download/v0.3.2/nova-v0.3.2-universal-apple-darwin.tar.gz"
-  sha256 "179cd20bc0f664fee86aebcd9836f4d00c595f7bc09b13495d540bd5ef2c2e1f"
+  url "https://github.com/bigduu/Nova/releases/download/v0.3.3/nova-v0.3.3-universal-apple-darwin.tar.gz"
+  sha256 "e4705d3f918472e57f917855bb28d93750929e16b66e1a7fcff572667a6bc99f"
   license "MIT"
 
   depends_on :macos
