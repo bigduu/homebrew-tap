@@ -98,6 +98,40 @@ jobs:
         run: |
           brew audit --strict --formula bigduu/tap/jiandu bigduu/tap/nova bigduu/tap/magpie
           brew audit --strict --cask bigduu/tap/bodhi
+      # Only ordinary PRs can change the manual preview pin. Stable release
+      # snapshots and their reuse proofs stay independent of preview assets.
+      - name: Check the standalone Bamboo preview
+        if: inputs.reuse_run_id == '' && inputs.snapshot_artifact == ''
+        run: |
+          set -euo pipefail
+          cask=bigduu/tap/bamboo
+          brew audit --strict --cask "$cask"
+          metadata="$(brew info --json=v2 --cask "$cask")"
+          jq -e '.casks[0].depends_on | .arch == [{"type":"arm","bits":64}] and
+            .macos == {">=":["14"]} and (.formula == null) and (.cask == null)' <<< "$metadata"
+          apps="$RUNNER_TEMP/bamboo-apps"
+          mkdir -p "$apps"
+          app="$apps/Bamboo.app"
+          if [ "$RUNNER_ARCH" = X64 ]; then
+            if brew install --cask --appdir="$apps" "$cask" > "$RUNNER_TEMP/bamboo.log" 2>&1; then
+              echo "Intel unexpectedly installed the ARM-only Bamboo preview" >&2
+              exit 1
+            fi
+            grep -F 'This cask depends on hardware architecture being one of' "$RUNNER_TEMP/bamboo.log"
+            test ! -e "$app"
+          else
+            brew install --cask --appdir="$apps" "$cask"
+            test -x "$app/Contents/MacOS/Bamboo"
+            /usr/bin/lipo "$app/Contents/MacOS/Bamboo" -verify_arch arm64
+            plist="$app/Contents/Info.plist"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = com.bamboo.desktop
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = "$(jq -r '.casks[0].version' <<< "$metadata")"
+            /usr/bin/codesign --verify --deep --strict "$app"
+            /usr/bin/codesign -dv --verbose=4 "$app" 2>&1 | grep -Fx 'Signature=adhoc'
+            /usr/bin/xattr -p com.apple.quarantine "$app"
+            brew uninstall --cask "$cask"
+            test ! -e "$app"
+          fi
       - name: Fetch and verify release assets
         if: inputs.reuse_run_id == ''
         run: |

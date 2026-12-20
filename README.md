@@ -2,7 +2,22 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-This tap provides [Bodhi AI](https://github.com/bigduu/Bodhi-AI) and the [Jiandu](https://github.com/bigduu/Jiandu), [Nova](https://github.com/bigduu/Nova), and [Magpie](https://github.com/bigduu/Magpie) command-line tools.
+This tap provides the Bamboo desktop preview, [Bodhi AI](https://github.com/bigduu/Bodhi-AI) and the [Jiandu](https://github.com/bigduu/Jiandu), [Nova](https://github.com/bigduu/Nova), and [Magpie](https://github.com/bigduu/Magpie) command-line tools.
+
+## Bamboo desktop preview (Lotus Native)
+
+Requires Apple Silicon and macOS 14 or later. The [preview archive](https://github.com/bigduu/lotus-next/releases) includes the native client, local Bamboo engine and Chromium. It needs no Node.js or WebView. Move any existing manual copy of `Bamboo.app` out of Applications before installing.
+
+```sh
+brew tap bigduu/tap
+brew install --cask bigduu/tap/bamboo
+```
+
+Open **Bamboo** from Applications. The preview is ad hoc signed and has not been notarized by Apple. The cask preserves the original signature and macOS quarantine. If macOS blocks the first launch, [review Apple's guidance](https://support.apple.com/en-us/102445) and only proceed if you trust the download.
+
+Preview versions are pinned in separately reviewed PRs outside the stable updater. After a new pin lands, run `brew update` and `brew upgrade --cask bigduu/tap/bamboo`. To remove the app, run `brew uninstall --cask bigduu/tap/bamboo`. This leaves user data, Bodhi and the Bamboo CLI untouched.
+
+## Bodhi AI and command-line tools
 
 ```sh
 brew tap bigduu/tap
