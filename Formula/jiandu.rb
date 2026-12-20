@@ -3,11 +3,11 @@ class Jiandu < Formula
   homepage "https://github.com/bigduu/Jiandu"
 
   if Homebrew::SimulateSystem.simulating_or_running_on_macos?
-    url "https://github.com/bigduu/Jiandu/releases/download/v0.10.1/jiandu-v0.10.1-universal-apple-darwin.tar.gz"
-    sha256 "df91f936f58b5793380b24a74c8dc5705e9b21147e35b9b3fb0f0dd3c03aa1fd"
+    url "https://github.com/bigduu/Jiandu/releases/download/v0.10.2/jiandu-v0.10.2-universal-apple-darwin.tar.gz"
+    sha256 "c3fc88e0f7be0cecf00df4926217cbd418fe90c17056e9361d19fe9b86899235"
   else
-    url "https://github.com/bigduu/Jiandu/archive/refs/tags/v0.10.1.tar.gz"
-    sha256 "934c5c2c3b1e5381eb6ad2685b45297792bf2b1725616cd06ff7ddea70d534eb"
+    url "https://github.com/bigduu/Jiandu/archive/refs/tags/v0.10.2.tar.gz"
+    sha256 "5f621e9dc2bf1cd4c718ec9d90e5dcb2655906a270d9c7398e803d7a48e66afe"
   end
   license "MIT"
 
