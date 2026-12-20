@@ -81,11 +81,18 @@ ran Unit; the new route removes that repetition, not their original outcomes.
 
 ## Exact published inputs
 
-Accept only final stable upstream releases and their real downloaded bytes.
+For stable products and the automated updater, accept only final stable
+upstream releases and their real downloaded bytes.
 Preserve source/tag, version, asset ID/size/digest, candidate base/head/tree and
 native audit run/attempt. Never edit a digest to fit unexpected bytes, select
 moving `latest` as an installed identity, change architecture/dependencies as
 part of a version bump, or rebuild an upstream product to replace missing assets.
+
+The opt-in `bigduu/tap/bamboo` desktop preview tracks published Lotus Native
+prereleases through manual PRs only. Pin the exact versioned archive and SHA-256,
+retain the evidence above, and preserve the original signature and quarantine.
+Ordinary PRs verify ARM installation and removal and Intel rejection in
+`check-tap.yml`. Keep this preview outside stable snapshots and update selection.
 
 On macOS, Jiandu and Nova consume their published universal CLI archives. The
 Bodhi cask installs the published DMG and these prebuilt tools without invoking

@@ -21,7 +21,22 @@ prepare/双架构/merge job 已通过；[附加 PR 工作流](https://github.com
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-这个 tap 用来安装 [Bodhi AI](https://github.com/bigduu/Bodhi-AI)，以及 [简牍 Jiandu](https://github.com/bigduu/Jiandu)、[Nova](https://github.com/bigduu/Nova) 和 [Magpie](https://github.com/bigduu/Magpie) 命令行工具。
+这个 tap 用来安装 Bamboo 桌面预览版、[Bodhi AI](https://github.com/bigduu/Bodhi-AI)，以及 [简牍 Jiandu](https://github.com/bigduu/Jiandu)、[Nova](https://github.com/bigduu/Nova) 和 [Magpie](https://github.com/bigduu/Magpie) 命令行工具。
+
+## Bamboo 桌面预览版（Lotus Native）
+
+适用于 Apple Silicon 和 macOS 14 及以上版本。[预览包](https://github.com/bigduu/lotus-next/releases) 内含原生客户端、Bamboo 本地引擎和 Chromium，无需 Node.js 或 WebView。如果此前手动安装过 `Bamboo.app`，请先将原副本移出“应用程序”文件夹。
+
+```sh
+brew tap bigduu/tap
+brew install --cask bigduu/tap/bamboo
+```
+
+安装后在“应用程序”里打开 **Bamboo**。预览版使用 ad hoc 签名，尚未通过 Apple 公证。Cask 保留原签名和 macOS 下载隔离标记。如果系统阻止首次打开，请参阅 [Apple 说明](https://support.apple.com/zh-cn/102445)，仅在确认下载可信后继续。
+
+每个预览版本通过独立 PR 审核，不参与稳定版自动更新。新版本合入后，依次运行 `brew update` 和 `brew upgrade --cask bigduu/tap/bamboo`。使用 `brew uninstall --cask bigduu/tap/bamboo` 卸载应用会保留用户数据，也不会移除 Bodhi 或 Bamboo 命令行工具。
+
+## Bodhi AI 和命令行工具
 
 ```sh
 brew tap bigduu/tap
