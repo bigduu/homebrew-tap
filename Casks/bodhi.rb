@@ -1,6 +1,6 @@
 cask "bodhi" do
-  version "2026.12.14"
-  sha256 "f56de4d1e7ada32fb8d70f11182e7532ad78977944920663f7b8fed86e573824"
+  version "2026.12.15"
+  sha256 "60ba420a35d48ada63f4a9b89f03d162b7cc14e121cd895f98c734748d5176ee"
 
   url "https://github.com/bigduu/Bodhi-AI/releases/download/app-v#{version}/Bodhi.AI_#{version}_aarch64.dmg"
   name "Bodhi AI"
